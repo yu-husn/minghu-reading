@@ -198,7 +198,7 @@ body.vnfull #compass{display:none}
 .label.big{font-size:20px;padding:4px 14px;background:#b23a2a;color:#fff;border-color:#7a2218}
 </style>
 <link rel="stylesheet" href="tablet.css">
-<script defer src="visitor-stats.js?v=visits-20261122"></script>
+<script defer src="visitor-stats.js?v=counter-recovery-20261202"></script>
 
 </head><body><canvas id="c"></canvas>
 <div class="hud">
@@ -331,7 +331,7 @@ body.vnfull #compass{display:none}
 
 <script src="vendor/three.min.js"></script>
 <script src="vendor/Reflector.js"></script>
-<script src="qbank.js?v=rotating-questions"></script>
+<script src="qbank.js?v=question-terms-20261202"></script>
 <script>
 (function(){
 const T = THREE;
@@ -858,10 +858,58 @@ boat.visible=false;
 const boatman=rower('#69654c',1.44,-2.70,2.9,false);
 boatman.man.name='船夫';
 boat.add(boatman.man);
-// 水鳥
-const birds=[]; const birdMat=lam('#f7f7f2');
-function spawnBirds(x,z){ for(let i=0;i<9;i++){ const b=new T.Group(); const wl=new T.Mesh(new T.BoxGeometry(1.1,0.06,0.4),birdMat), wr=wl.clone(); wl.position.x=-0.55; wr.position.x=0.55; const bd=new T.Mesh(new T.SphereGeometry(0.22,6,5),birdMat); b.add(wl,wr,bd);
-  b.position.set(x+(rnd()-.5)*8,0.6,z+(rnd()-.5)*8); b.userData={wl,wr,v:new T.Vector3((rnd()-.5)*6,5+rnd()*3,-4-rnd()*4),p:rnd()*6,life:0}; scene.add(b); birds.push(b);} }
+// 水鳥：完整鳥身配合肩部關節振翅，避免遠看像兩片紙。
+const birds=[]; const birdMat=lam('#e4e8e5');
+const birdWingMat=lam('#9ca9aa'), birdBeakMat=lam('#a87738'), birdEyeMat=lam('#263736');
+function birdWingGeometry(sign){
+  const outline=[[0,.08,.18],[.46,.21,.25],[1.18,.13,-.08],
+    [1.34,.06,-.35],[1.04,.055,-.28],[.78,.08,-.49],[.32,.07,-.32],[0,.055,-.18]];
+  const vertices=[],n=outline.length;
+  for(const offset of [0,-.085]) for(const [x,y,z] of outline) vertices.push(sign*x,y+offset,z);
+  const indices=[];
+  for(let i=1;i<n-1;i++) indices.push(0,i,i+1,n,n+i+1,n+i);
+  for(let i=0;i<n;i++){ const j=(i+1)%n; indices.push(i,j,n+j,i,n+j,n+i); }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.setIndex(indices); geometry.computeVertexNormals();
+  return geometry;
+}
+const birdLeftGeometry=birdWingGeometry(-1), birdRightGeometry=birdWingGeometry(1);
+function waterbird(scale=1){
+  const b=new T.Group(); b.name='立體水鳥';
+  const body=new T.Mesh(new T.SphereGeometry(1,12,8),birdMat);
+  body.name='鳥身'; body.scale.set(.24,.21,.52); b.add(body);
+  const neck=new T.Mesh(new T.SphereGeometry(1,10,7),birdMat);
+  neck.scale.set(.13,.19,.22); neck.position.set(0,.12,.31); b.add(neck);
+  const head=new T.Mesh(new T.SphereGeometry(.17,12,8),birdMat);
+  head.name='鳥頭'; head.position.set(0,.22,.49); b.add(head);
+  const beak=new T.Mesh(new T.ConeGeometry(.057,.25,6),birdBeakMat);
+  beak.name='鳥嘴'; beak.rotation.x=Math.PI/2; beak.position.set(0,.20,.73); b.add(beak);
+  for(const sign of [-1,1]){
+    const eye=new T.Mesh(new T.SphereGeometry(.025,6,5),birdEyeMat);
+    eye.position.set(sign*.151,.253,.55); b.add(eye);
+  }
+  const tail=new T.Mesh(new T.ConeGeometry(.20,.48,4),birdWingMat);
+  tail.name='尾羽'; tail.geometry.rotateX(-Math.PI/2); tail.scale.y=.28;
+  tail.position.set(0,.035,-.56); b.add(tail);
+  const wl=new T.Group(),wr=new T.Group();
+  wl.name='左翅關節'; wr.name='右翅關節';
+  wl.position.set(-.17,.04,.015); wr.position.set(.17,.04,.015);
+  const left=new T.Mesh(birdLeftGeometry,birdWingMat),right=new T.Mesh(birdRightGeometry,birdWingMat);
+  // Both sides remain visible throughout the upstroke and downstroke.
+  left.material=right.material=new T.MeshLambertMaterial({color:'#a9b4b3',side:T.DoubleSide});
+  wl.add(left); wr.add(right); b.add(wl,wr);
+  b.userData={wl,wr}; b.scale.setScalar(scale);
+  return b;
+}
+function spawnBirds(x,z){ for(let i=0;i<9;i++){
+  const b=waterbird(.9+rnd()*.2);
+  b.position.set(x+(rnd()-.5)*8,.6,z+(rnd()-.5)*8);
+  const v=new T.Vector3((rnd()-.5)*6,5+rnd()*3,-4-rnd()*4);
+  b.rotation.set(-Math.atan2(v.y,Math.hypot(v.x,v.z)),Math.atan2(v.x,v.z),0);
+  Object.assign(b.userData,{v,p:rnd()*6,life:0});
+  scene.add(b); birds.push(b);
+} }
 
 // 老畫師（鵲華橋邊）
 const painter=figure('#7a5a4a',false); painter.position.set(-36,0.3,-34); painter.rotation.y=0.6; scene.add(painter);
@@ -880,7 +928,7 @@ const fishers=[[22,-18,.4],[-34,10,2.1],[18,26,4]].map(([x,z,heading])=>{
 const mistTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d'); const gr=x.createRadialGradient(64,64,4,64,64,62); gr.addColorStop(0,'rgba(255,250,236,.85)'); gr.addColorStop(1,'rgba(255,250,236,0)'); x.fillStyle=gr; x.fillRect(0,0,128,128); return new T.CanvasTexture(c); })();
 const mists=[]; for(let i=0;i<9;i++){ const s=new T.Sprite(new T.SpriteMaterial({map:mistTex,transparent:true,opacity:.45,depthWrite:false})); s.scale.set(40+rnd()*30,10,1);
   s.position.set((rnd()-.5)*140,3+rnd()*3,(rnd()-.5)*90); scene.add(s); mists.push(s); }
-const flock=[]; for(let i=0;i<6;i++){ const b=new T.Group(); const wl=new T.Mesh(new T.BoxGeometry(1,0.05,0.35),birdMat), wr=wl.clone(); wl.position.x=-0.5; wr.position.x=0.5; b.add(wl,wr); b.userData={wl,wr,p:i}; scene.add(b); flock.push(b); }
+const flock=[]; for(let i=0;i<6;i++){ const b=waterbird(1.1); b.userData.p=i; scene.add(b); flock.push(b); }
 function updAmbient(t){ fishers.forEach((f,i)=>{
     const stroke=t*2.1+i*1.8;
     f.g.position.set(f.x+Math.sin(t*.07+i)*6,.07*Math.sin(t*1.7+i),f.z+Math.cos(t*.05+i)*3);
